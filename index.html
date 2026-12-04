@@ -74,6 +74,34 @@
     display:flex;align-items:center;gap:6px;
   }
   .link-hint svg{flex:none}
+  /* 当日行情条 */
+  .quote{
+    grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;
+    gap:12px;flex-wrap:wrap;margin-bottom:4px;
+    background:var(--panel-2);border:1px solid var(--border);border-radius:10px;
+    padding:12px 16px;
+  }
+  .quote .q-name{font-size:14px;font-weight:600}
+  .quote .q-code{color:var(--muted);font-family:var(--mono);font-size:12px;margin-left:4px}
+  .quote .q-price{
+    font-family:var(--mono);font-size:22px;font-weight:700;margin-left:12px;
+    color:var(--accent);font-variant-numeric:tabular-nums;
+  }
+  .quote .q-chg{font-family:var(--mono);font-size:13px;margin-left:8px}
+  .quote .q-chg.up{color:var(--up)}
+  .quote .q-chg.down{color:var(--down)}
+  .quote .q-chg.flat{color:var(--muted)}
+  .quote .q-right{display:flex;align-items:center;gap:10px}
+  .quote .q-time{font-size:12px;color:var(--muted);font-family:var(--mono)}
+  .quote .q-btn{
+    font:inherit;font-size:12px;padding:6px 12px;border-radius:6px;cursor:pointer;
+    background:transparent;border:1px solid var(--accent);color:var(--accent);
+  }
+  .quote .q-btn:hover{background:rgba(232,185,84,.1)}
+  .quote .q-tag{
+    font-size:11px;color:var(--muted);
+    border:1px solid var(--border);padding:2px 8px;border-radius:999px;
+  }
   details{margin-top:16px}
   summary{
     cursor:pointer;font-size:13px;color:var(--accent);
@@ -131,13 +159,25 @@
 
   <header>
     <h1>长鑫科技 <span class="code">688825.SH</span> 退出收益测算器</h1>
-    <p>输入股价或市值（两者自动联动），实时测算上市 1 年解禁后退出的到手收益 · 数据基准：2026-08</p>
+    <p>输入股价或市值（两者自动联动），行情自动同步当日最新价 · 数据基准：2026-08</p>
   </header>
 
   <!-- ============ 输入区 ============ -->
   <section class="panel">
     <h2>① 行情输入</h2>
     <div class="grid cols-2 main-inputs">
+      <div class="quote" id="quoteBar">
+        <div>
+          <span class="q-name">长鑫科技 <span class="q-code">688825.SH</span></span>
+          <span class="q-price" id="qPrice">--</span>
+          <span class="q-chg flat" id="qChg">行情加载中…</span>
+        </div>
+        <div class="q-right">
+          <span class="q-tag" id="qTag" hidden>已同步当日最新价</span>
+          <span class="q-time" id="qTime"></span>
+          <button type="button" class="q-btn" id="qApply" hidden>使用最新价</button>
+        </div>
+      </div>
       <div>
         <label>解禁时假设股价</label>
         <div class="field">
@@ -239,7 +279,7 @@
   </section>
 
   <footer>
-    本测算器仅为估算工具：假设解禁时股价等于输入值；门槛收益按年化单利计；个税实务口径（尤其费用能否税前扣除）以主管税务机关认定为准；未考虑减持折让、印花税及佣金等摩擦成本。投资有风险，决策需谨慎。
+    本测算器仅为估算工具：假设解禁时股价等于输入值；门槛收益按年化单利计；个税实务口径（尤其费用能否税前扣除）以主管税务机关认定为准；未考虑减持折让、印花税及佣金等摩擦成本。行情数据来自腾讯证券公开接口，仅供展示参考，非投资建议。投资有风险，决策需谨慎。
   </footer>
 </div>
 
@@ -262,6 +302,69 @@
   }
   function fmtNum(n, digits){
     return n.toLocaleString('zh-CN',{minimumFractionDigits:digits, maximumFractionDigits:digits});
+  }
+
+  // ---- 当日行情联动：腾讯证券公开接口，仅取最新价与涨跌幅 ----
+  var QUOTE_URL = 'https://qt.gtimg.cn/q=sh688825&_t=';
+  var quote = null;
+  var manualPrice = false;
+
+  function fmtQuoteTime(s){
+    if(!s || s.length !== 14) return '';
+    return s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8)+' '
+         + s.slice(8,10)+':'+s.slice(10,12)+':'+s.slice(12,14);
+  }
+
+  function setQuoteTag(autoLinked){
+    $('qTag').hidden = !autoLinked;
+    $('qApply').hidden = autoLinked || !quote;
+  }
+
+  function applyQuote(){
+    if(!quote) return;
+    manualPrice = false;
+    $('price').value = quote.price.toFixed(2);
+    var sh = num('totalShares');
+    $('marketCap').value = sh > 0 ? (quote.price * sh).toFixed(0) : 0;
+    setQuoteTag(true);
+    render();
+  }
+
+  function renderQuote(){
+    var chg = quote.pct;
+    var cls = chg > 0 ? 'up' : (chg < 0 ? 'down' : 'flat');
+    $('qPrice').textContent = quote.price.toFixed(2) + ' 元';
+    $('qPrice').style.color = chg > 0 ? 'var(--up)' : (chg < 0 ? 'var(--down)' : 'var(--accent)');
+    $('qChg').className = 'q-chg ' + cls;
+    $('qChg').textContent = (chg > 0 ? '+' : '') + chg.toFixed(2) + '%';
+    $('qTime').textContent = '更新 ' + fmtQuoteTime(quote.time);
+    setQuoteTag(!manualPrice);
+  }
+
+  function quoteFail(){
+    $('qPrice').textContent = '--';
+    $('qPrice').style.color = 'var(--muted)';
+    $('qChg').className = 'q-chg flat';
+    $('qChg').textContent = '行情获取失败，可手动输入';
+    $('qTime').textContent = '';
+    setQuoteTag(false);
+  }
+
+  function loadQuote(){
+    fetch(QUOTE_URL + Date.now(), {cache:'no-store'})
+      .then(function(r){ return r.text(); })
+      .then(function(t){
+        var m = t.match(/="([^"]*)"/);
+        if(!m) throw new Error('payload');
+        var p = m[1].split('~');
+        var price = parseFloat(p[3]);
+        var pct = parseFloat(p[32]);
+        if(!(price > 0) || !isFinite(pct)) throw new Error('price');
+        quote = { price: price, pct: pct, time: p[30] };
+        renderQuote();
+        if(!manualPrice) applyQuote();
+      })
+      .catch(quoteFail);
   }
 
   // ---- 核心计算：市值(亿) -> 结果对象（金额单位：万元） ----
@@ -362,6 +465,8 @@
   // ---- 事件绑定：股价 <-> 市值联动 ----
   $('price').addEventListener('input', function(){
     if(syncing) return;
+    manualPrice = true;
+    setQuoteTag(false);
     syncing = true;
     var sh = num('totalShares');
     $('marketCap').value = sh > 0 ? (num('price') * sh).toFixed(0) : 0;
@@ -370,6 +475,8 @@
   });
   $('marketCap').addEventListener('input', function(){
     if(syncing) return;
+    manualPrice = true;
+    setQuoteTag(false);
     syncing = true;
     var sh = num('totalShares');
     $('price').value = sh > 0 ? (num('marketCap') / sh).toFixed(2) : 0;
@@ -378,12 +485,15 @@
   });
   $('totalShares').addEventListener('input', function(){
     $('sharesHint').textContent = num('totalShares');
+    manualPrice = true;
+    setQuoteTag(false);
     syncing = true;
     var sh = num('totalShares');
     $('price').value = sh > 0 ? (num('marketCap') / sh).toFixed(2) : 0;
     syncing = false;
     render();
   });
+  $('qApply').addEventListener('click', function(){ loadQuote(); });
 
   ['principal','ownShare','years','mgmtRate','hurdleRate','carryRate','taxRate','layer1','layer2','layer3']
     .forEach(function(id){ $(id).addEventListener('input', render); });
@@ -392,6 +502,8 @@
   });
 
   render();
+  loadQuote();
+  setInterval(function(){ if(!document.hidden) loadQuote(); }, 60000);
 })();
 </script>
 </body>
