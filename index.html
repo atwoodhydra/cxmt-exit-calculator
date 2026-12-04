@@ -188,7 +188,7 @@
       <div>
         <label>对应总市值（计算以此为准）</label>
         <div class="field">
-          <input type="number" id="marketCap" value="40700" step="10" min="0">
+          <input type="number" id="marketCap" value="40700" step="1" min="0">
           <span class="unit">亿元</span>
         </div>
       </div>
@@ -493,7 +493,11 @@
     syncing = false;
     render();
   });
-  $('qApply').addEventListener('click', function(){ loadQuote(); });
+  $('qApply').addEventListener('click', function(){
+    manualPrice = false;
+    if(quote) applyQuote();
+    loadQuote();
+  });
 
   ['principal','ownShare','years','mgmtRate','hurdleRate','carryRate','taxRate','layer1','layer2','layer3']
     .forEach(function(id){ $(id).addEventListener('input', render); });
