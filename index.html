@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>长鑫科技（688825）退出收益测算器</title>
+<style>
+  :root{
+    --bg:#0b0f14;
+    --panel:#131a22;
+    --panel-2:#17202a;
+    --border:#24313e;
+    --text:#dce5ee;
+    --muted:#7f8fa0;
+    --accent:#e8b954;
+    --up:#e0453a;      /* A股习惯：红=涨/盈 */
+    --down:#2fa36b;
+    --mono:'JetBrains Mono','SF Mono',ui-monospace,Consolas,'Courier New',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'PingFang SC','Microsoft YaHei','Segoe UI',sans-serif;
+    line-height:1.6;
+    padding:32px 16px 64px;
+  }
+  .wrap{max-width:1080px;margin:0 auto}
+  header{margin-bottom:28px}
+  header h1{font-size:clamp(20px,3.4vw,28px);font-weight:700;letter-spacing:.5px}
+  header h1 .code{color:var(--accent);font-family:var(--mono);font-size:.75em}
+  header p{color:var(--muted);font-size:13px;margin-top:6px}
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:12px;
+    padding:22px;
+    margin-bottom:20px;
+  }
+  .panel h2{
+    font-size:14px;color:var(--accent);letter-spacing:2px;
+    margin-bottom:16px;font-weight:600;
+  }
+  .grid{display:grid;gap:14px}
+  .grid.cols-2{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+  .grid.cols-4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+  .field{position:relative}
+  input[type=number]{
+    width:100%;
+    background:var(--panel-2);
+    border:1px solid var(--border);
+    border-radius:8px;
+    color:var(--text);
+    font-family:var(--mono);
+    font-size:16px;
+    padding:10px 44px 10px 12px;
+    outline:none;
+    transition:border-color .15s;
+  }
+  input[type=number]:focus{border-color:var(--accent)}
+  .unit{
+    position:absolute;right:12px;top:50%;transform:translateY(-50%);
+    color:var(--muted);font-size:12px;pointer-events:none;
+  }
+  .static-val{
+    display:block;font-family:var(--mono);font-size:18px;font-weight:700;color:var(--accent);
+    background:var(--panel-2);border:1px dashed var(--accent);border-radius:8px;
+    padding:11px 12px;text-align:center;font-variant-numeric:tabular-nums;
+  }
+  .main-inputs input{font-size:20px;font-weight:600;padding:14px 60px 14px 14px}
+  .link-hint{
+    grid-column:1/-1;font-size:12px;color:var(--muted);
+    display:flex;align-items:center;gap:6px;
+  }
+  .link-hint svg{flex:none}
+  details{margin-top:16px}
+  summary{
+    cursor:pointer;font-size:13px;color:var(--accent);
+    user-select:none;padding:6px 0;list-style:none;
+  }
+  summary::before{content:'▸ ';font-size:11px}
+  details[open] summary::before{content:'▾ '}
+  .radio-row{display:flex;gap:16px;flex-wrap:wrap;align-items:center;padding-top:4px}
+  .radio-row label{
+    display:flex;align-items:center;gap:6px;color:var(--text);
+    font-size:13px;margin:0;cursor:pointer;
+  }
+  input[type=radio]{accent-color:var(--accent)}
+  /* 结果大卡 */
+  .hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+  .card{
+    background:linear-gradient(160deg,var(--panel-2),var(--panel));
+    border:1px solid var(--border);border-radius:12px;padding:20px;
+  }
+  .card .k{font-size:12px;color:var(--muted);letter-spacing:1px}
+  .card .v{
+    font-family:var(--mono);font-weight:700;
+    font-size:clamp(24px,3.6vw,34px);margin-top:8px;
+    font-variant-numeric:tabular-nums;
+  }
+  .card .v.gain{color:var(--up)}
+  .card .v.neutral{color:var(--accent)}
+  .card .s{font-size:12px;color:var(--muted);margin-top:6px;font-family:var(--mono)}
+  /* 表格 */
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:9px 10px;text-align:right;border-bottom:1px solid var(--border)}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--muted);font-weight:500;font-size:12px;letter-spacing:1px}
+  td.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+  tr.total td{
+    border-top:2px solid var(--accent);border-bottom:none;
+    font-weight:700;color:var(--accent);
+  }
+  tr.sub td{color:var(--muted);font-size:13px}
+  .neg{color:var(--muted)}
+  .pos{color:var(--up)}
+  .sens-note{font-size:12px;color:var(--muted);margin-top:10px}
+  footer{
+    margin-top:28px;font-size:12px;color:var(--muted);
+    border-top:1px solid var(--border);padding-top:16px;line-height:1.8;
+  }
+  @media (max-width:560px){
+    .panel{padding:16px}
+    th,td{padding:7px 6px;font-size:12.5px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>长鑫科技 <span class="code">688825.SH</span> 退出收益测算器</h1>
+    <p>输入股价或市值（两者自动联动），实时测算上市 1 年解禁后退出的到手收益 · 数据基准：2026-08</p>
+  </header>
+
+  <!-- ============ 输入区 ============ -->
+  <section class="panel">
+    <h2>① 行情输入</h2>
+    <div class="grid cols-2 main-inputs">
+      <div>
+        <label>解禁时假设股价</label>
+        <div class="field">
+          <input type="number" id="price" value="60.89" step="0.01" min="0">
+          <span class="unit">元/股</span>
+        </div>
+      </div>
+      <div>
+        <label>对应总市值（计算以此为准）</label>
+        <div class="field">
+          <input type="number" id="marketCap" value="40700" step="10" min="0">
+          <span class="unit">亿元</span>
+        </div>
+      </div>
+      <div class="link-hint">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#7f8fa0" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+        股价与市值按总股本 <span id="sharesHint" style="font-family:var(--mono)">668.8</span> 亿股自动联动换算
+      </div>
+    </div>
+
+    <details>
+      <summary>投资结构与费率参数（默认按你的实际条款，一般无需修改）</summary>
+      <div class="grid cols-4" style="margin-top:12px">
+        <div><label>总投资本金</label><div class="field"><input type="number" id="principal" value="120" step="1" min="0"><span class="unit">万元</span></div></div>
+        <div><label>其中自有份额</label><div class="field"><input type="number" id="ownShare" value="80" step="1" min="0"><span class="unit">万元</span></div></div>
+        <div><label>持有年限</label><div class="field"><input type="number" id="years" value="2" step="0.5" min="0"><span class="unit">年</span></div></div>
+        <div><label>管理费率 / 年</label><div class="field"><input type="number" id="mgmtRate" value="2" step="0.1" min="0"><span class="unit">%</span></div></div>
+        <div><label>门槛收益率（年化单利）</label><div class="field"><input type="number" id="hurdleRate" value="8" step="0.5" min="0"><span class="unit">%</span></div></div>
+        <div><label>Carry 比例（超门槛部分）</label><div class="field"><input type="number" id="carryRate" value="28" step="1" min="0"><span class="unit">%</span></div></div>
+        <div><label>个人所得税率</label><div class="field"><input type="number" id="taxRate" value="20" step="1" min="0"><span class="unit">%</span></div></div>
+        <div><label>总股本</label><div class="field"><input type="number" id="totalShares" value="668.8" step="0.1" min="1"><span class="unit">亿股</span></div></div>
+        <div style="grid-column:1/-1">
+          <label>个税计税口径</label>
+          <div class="radio-row">
+            <label><input type="radio" name="taxMode" value="loose" checked> 宽松：管理费与 Carry 可税前扣除</label>
+            <label><input type="radio" name="taxMode" value="strict"> 严格：仅扣本金（税负更高）</label>
+          </div>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <!-- ============ 持股结构 ============ -->
+  <section class="panel">
+    <h2>② 持股结构（多层穿透）</h2>
+    <div class="grid cols-4">
+      <div><label>直接股东持有长鑫科技（稀释后）</label><div class="field"><input type="number" id="layer1" value="1.0083" step="0.0001" min="0"><span class="unit">%</span></div></div>
+      <div><label>中间层占比</label><div class="field"><input type="number" id="layer2" value="4.0763" step="0.0001" min="0"><span class="unit">%</span></div></div>
+      <div><label>你的盘子占比（120万/5501万）</label><div class="field"><input type="number" id="layer3" value="2.18" step="0.01" min="0"><span class="unit">%</span></div></div>
+      <div><label>穿透后实际持有长鑫股权</label><span class="static-val" id="stakeView">--</span></div>
+    </div>
+    <div class="link-hint" style="margin-top:10px">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#7f8fa0" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4m0-4h.01"/></svg>
+      1.0083% 已是 IPO 上市稀释后的实际持股，退出回款 = 市值 × 穿透比例，无需再扣增发稀释；管理费 / Carry / 个税仍按 120 万本金盘子计算
+    </div>
+  </section>
+
+  <!-- ============ 结果大卡 ============ -->
+  <section class="panel">
+    <h2>③ 你的收益（自有份额 <span id="ownPct"></span>）</h2>
+    <div class="hero">
+      <div class="card">
+        <div class="k">税后到手金额</div>
+        <div class="v gain" id="userNet">--</div>
+        <div class="s" id="userNetSub"></div>
+      </div>
+      <div class="card">
+        <div class="k">净赚（到手 − 出资）</div>
+        <div class="v gain" id="userGain">--</div>
+        <div class="s" id="userGainSub"></div>
+      </div>
+      <div class="card">
+        <div class="k">回报倍数（到手 ÷ 出资）</div>
+        <div class="v neutral" id="userMultiple">--</div>
+        <div class="s" id="multSub"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 明细 ============ -->
+  <section class="panel">
+    <h2>④ 计算明细（整个投资盘子）</h2>
+    <table id="breakdown">
+      <thead><tr><th>项目</th><th>金额</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <!-- ============ 敏感性 ============ -->
+  <section class="panel">
+    <h2>⑤ 股价敏感性（以当前输入市值为基准）</h2>
+    <table id="sens">
+      <thead>
+        <tr><th>股价变动</th><th>股价（元）</th><th>市值（亿）</th><th>整盘到手（万）</th><th>你净赚（万）</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <p class="sens-note">解禁后实际减持通常需公告且大宗交易常有折让（约 9 折），上表未计入。</p>
+  </section>
+
+  <footer>
+    本测算器仅为估算工具：假设解禁时股价等于输入值；门槛收益按年化单利计；个税实务口径（尤其费用能否税前扣除）以主管税务机关认定为准；未考虑减持折让、印花税及佣金等摩擦成本。投资有风险，决策需谨慎。
+  </footer>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var $ = function(id){ return document.getElementById(id); };
+  var syncing = false;
+
+  function num(id){ return parseFloat($(id).value) || 0; }
+
+  // ---- 数字格式化：万元输入，超大自动转亿 ----
+  function fmtWan(wan, digits){
+    if(digits === undefined) digits = 1;
+    var abs = Math.abs(wan);
+    if(abs >= 10000){
+      return (wan/10000).toLocaleString('zh-CN',{minimumFractionDigits:2, maximumFractionDigits:2}) + ' 亿';
+    }
+    return wan.toLocaleString('zh-CN',{minimumFractionDigits:digits, maximumFractionDigits:digits}) + ' 万';
+  }
+  function fmtNum(n, digits){
+    return n.toLocaleString('zh-CN',{minimumFractionDigits:digits, maximumFractionDigits:digits});
+  }
+
+  // ---- 核心计算：市值(亿) -> 结果对象（金额单位：万元） ----
+  function compute(capYi){
+    var p = {
+      principal: num('principal'),
+      ownShare:  num('ownShare'),
+      years:     num('years'),
+      mgmt:      num('mgmtRate')/100,
+      hurdle:    num('hurdleRate')/100,
+      carry:     num('carryRate')/100,
+      tax:       num('taxRate')/100
+    };
+    var taxMode = document.querySelector('input[name=taxMode]:checked').value;
+
+    var stake    = num('layer1')/100 * num('layer2')/100 * num('layer3')/100; // 穿透后持股比例
+    var payout   = capYi * 10000 * stake;                  // 退出回款（万元）
+    var multiple = p.principal > 0 ? payout / p.principal : 0; // 账面回报倍数
+    var mgmtFee   = p.principal * p.mgmt * p.years;      // 管理费
+    var hurdleAmt = p.principal * p.hurdle * p.years;    // 门槛收益
+    var excess    = Math.max(0, payout - mgmtFee - p.principal - hurdleAmt);
+    var carry     = excess * p.carry;
+    var gainAfter = payout - mgmtFee - carry - p.principal; // 扣费后净收益
+    var taxBase   = taxMode === 'loose'
+                    ? Math.max(0, gainAfter)
+                    : Math.max(0, payout - p.principal);
+    var tax       = taxBase * p.tax;
+    var netTotal  = payout - mgmtFee - carry - tax;      // 整盘税后到手
+
+    var ratio     = p.principal > 0 ? p.ownShare / p.principal : 0;
+    return {
+      multiple: multiple, payout: payout, mgmtFee: mgmtFee,
+      hurdleAmt: hurdleAmt, excess: excess, carry: carry,
+      taxBase: taxBase, tax: tax, netTotal: netTotal,
+      ratio: ratio, stake: stake,
+      userNet:  netTotal * ratio,
+      userGain: (netTotal - p.principal) * ratio,
+      userMult: p.ownShare > 0 ? netTotal * ratio / p.ownShare : 0
+    };
+  }
+
+  // ---- 渲染 ----
+  function render(){
+    var cap = num('marketCap');
+    var r = compute(cap);
+
+    $('ownPct').textContent = fmtNum(r.ratio*100, 1) + '%';
+    $('userNet').textContent  = fmtWan(r.userNet);
+    $('userGain').textContent = fmtWan(r.userGain);
+    $('userMultiple').textContent = fmtNum(r.userMult, 1) + ' ×';
+    $('userNetSub').textContent  = '整盘税后到手 ' + fmtWan(r.netTotal);
+    $('userGainSub').textContent = '自有出资 ' + fmtNum(num('ownShare'),0) + ' 万';
+    $('multSub').textContent = '回款 ÷ 本金（费税前）= ' + fmtNum(r.multiple, 2) + ' ×';
+    $('stakeView').textContent = (r.stake*100).toFixed(6) + ' %';
+
+    var rows = [
+      ['当前市值', fmtNum(cap,0) + ' 亿元', ''],
+      ['穿透持股比例（' + num('layer1') + '% × ' + num('layer2') + '% × ' + num('layer3') + '%）', (r.stake*100).toFixed(6) + ' %', ''],
+      ['退出回款总额（市值 × 穿透比例）', fmtWan(r.payout), 'pos'],
+      ['账面回报倍数（回款 ÷ 本金）', fmtNum(r.multiple,2) + ' ×', 'sub'],
+      ['管理费（' + num('mgmtRate') + '% × ' + num('years') + ' 年）', '− ' + fmtWan(r.mgmtFee), 'neg'],
+      ['门槛收益（本金 × ' + num('hurdleRate') + '% × ' + num('years') + ' 年）', fmtWan(r.hurdleAmt), 'sub'],
+      ['超额收益（回款 − 本金 − 管理费 − 门槛）', fmtWan(r.excess), 'sub'],
+      ['Carry（' + num('carryRate') + '%）', '− ' + fmtWan(r.carry), 'neg'],
+      ['个税（' + num('taxRate') + '%，税基 ' + fmtWan(r.taxBase) + '）', '− ' + fmtWan(r.tax), 'neg'],
+      ['整盘税后到手', fmtWan(r.netTotal), 'total'],
+      ['你的份额到手（×' + fmtNum(r.ratio*100,1) + '%）', fmtWan(r.userNet), 'total'],
+      ['你净赚（到手 − 出资 ' + fmtNum(num('ownShare'),0) + ' 万）', fmtWan(r.userGain), 'total']
+    ];
+    var html = '';
+    for(var i=0;i<rows.length;i++){
+      var cls = rows[i][2];
+      var trCls = (cls==='total'||cls==='sub') ? ' class="'+cls+'"' : '';
+      var tdCls = cls==='pos' ? 'num pos' : (cls==='neg' ? 'num neg' : 'num');
+      html += '<tr'+trCls+'><td>'+rows[i][0]+'</td><td class="'+tdCls+'">'+rows[i][1]+'</td></tr>';
+    }
+    document.querySelector('#breakdown tbody').innerHTML = html;
+
+    // 敏感性：-30% ~ +30%
+    var steps = [-0.3,-0.2,-0.1,0,0.1,0.2,0.3];
+    var shares = num('totalShares');
+    var shtml = '';
+    for(var j=0;j<steps.length;j++){
+      var s = steps[j];
+      var c = cap * (1+s);
+      var rs = compute(c);
+      var label = (s===0) ? '基准' : ((s>0?'+':'') + Math.round(s*100) + '%');
+      var style = s===0 ? ' style="color:var(--accent);font-weight:700"' : '';
+      shtml += '<tr'+style+'><td>'+label+'</td>'
+        + '<td class="num">'+fmtNum(c/shares,2)+'</td>'
+        + '<td class="num">'+fmtNum(c,0)+'</td>'
+        + '<td class="num">'+fmtNum(rs.netTotal,0)+'</td>'
+        + '<td class="num pos">'+fmtNum(rs.userGain,0)+'</td></tr>';
+    }
+    document.querySelector('#sens tbody').innerHTML = shtml;
+  }
+
+  // ---- 事件绑定：股价 <-> 市值联动 ----
+  $('price').addEventListener('input', function(){
+    if(syncing) return;
+    syncing = true;
+    var sh = num('totalShares');
+    $('marketCap').value = sh > 0 ? (num('price') * sh).toFixed(0) : 0;
+    syncing = false;
+    render();
+  });
+  $('marketCap').addEventListener('input', function(){
+    if(syncing) return;
+    syncing = true;
+    var sh = num('totalShares');
+    $('price').value = sh > 0 ? (num('marketCap') / sh).toFixed(2) : 0;
+    syncing = false;
+    render();
+  });
+  $('totalShares').addEventListener('input', function(){
+    $('sharesHint').textContent = num('totalShares');
+    syncing = true;
+    var sh = num('totalShares');
+    $('price').value = sh > 0 ? (num('marketCap') / sh).toFixed(2) : 0;
+    syncing = false;
+    render();
+  });
+
+  ['principal','ownShare','years','mgmtRate','hurdleRate','carryRate','taxRate','layer1','layer2','layer3']
+    .forEach(function(id){ $(id).addEventListener('input', render); });
+  document.querySelectorAll('input[name=taxMode]').forEach(function(r){
+    r.addEventListener('change', render);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
